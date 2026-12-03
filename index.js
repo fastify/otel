@@ -213,11 +213,13 @@ class FastifyOtelInstrumentation extends InstrumentationBase {
         } else {
           // Using minimatch to match the path until path.matchesGlob is out of experimental
           // path.matchesGlob uses minimatch internally
+          // Compile the pattern once: it is matched for every route and in every hook of every request
           if (globMatcher == null) {
-            globMatcher = require('minimatch').minimatch
+            const { Minimatch } = require('minimatch')
+            globMatcher = new Minimatch(ignorePaths)
           }
 
-          return globMatcher(routeOptions.url, ignorePaths)
+          return globMatcher.match(routeOptions.url)
         }
       }
     }
