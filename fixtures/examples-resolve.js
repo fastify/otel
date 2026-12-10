@@ -1,8 +1,12 @@
-import { registerHooks } from 'node:module'
+'use strict'
+
+const { registerHooks } = require('node:module')
+const { join } = require('node:path')
+const { pathToFileURL } = require('node:url')
 
 // The examples import the published package name. When they run from this
 // repository, resolve it to the checkout and honor the Fastify version under test.
-const self = new URL('../index.js', import.meta.url).href
+const self = pathToFileURL(join(__dirname, '..', 'index.js')).href
 
 registerHooks({
   resolve (specifier, context, nextResolve) {

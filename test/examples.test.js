@@ -6,15 +6,15 @@ const { createServer } = require('node:http')
 const { describe, test } = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
-const { pathToFileURL } = require('node:url')
 const { setTimeout: sleep } = require('node:timers/promises')
 
 const root = join(__dirname, '..')
-const resolver = pathToFileURL(join(root, 'fixtures', 'examples-resolve.mjs')).href
+const resolver = join(root, 'fixtures', 'examples-resolve.js')
 
 const examples = [
   { name: 'getting-started', args: ['--import', './otel.js', 'app.js'], paths: ['/'] },
-  { name: 'manual-registration', args: ['app.js'], paths: ['/', '/healthcheck', '/api', '/health'] }
+  { name: 'manual-registration', args: ['app.js'], paths: ['/', '/healthcheck', '/api', '/health'] },
+  { name: 'scoped-registration', args: ['app.js'], paths: ['/', '/internal', '/api/users', '/api'] }
 ]
 
 async function freePort () {
@@ -70,7 +70,7 @@ describe('examples', { concurrency: true }, () => {
       const collector = await startCollector()
       const port = await freePort()
       let output = ''
-      const child = spawn(process.execPath, ['--import', resolver, ...example.args], {
+      const child = spawn(process.execPath, ['--require', resolver, ...example.args], {
         cwd: join(root, 'examples', example.name),
         env: { ...process.env, PORT: String(port), OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint },
         stdio: ['ignore', 'pipe', 'pipe']
@@ -104,8 +104,19 @@ describe('examples', { concurrency: true }, () => {
 
       assert.ok(collector.spans.every(span => span.scope === '@fastify/otel'))
       const names = route => collector.spans.filter(span => span.attributes.get('http.route') === route).map(span => span.name)
-      assert.ok(names('/').includes('request'))
-      assert.ok(names('/').some(name => name.startsWith('handler - ')))
+      const instrumented = route => names(route).includes('request') && names(route).some(name => name.startsWith('handler - '))
+
+      if (example.name === 'scoped-registration') {
+        assert.deepEqual(names('/'), [], 'the root instance is not instrumented')
+        assert.deepEqual(requestsFor('/'), [])
+        assert.deepEqual(names('/internal'), [], 'sibling contexts are not instrumented')
+        assert.deepEqual(requestsFor('/internal'), [])
+        assert.ok(instrumented('/api'), 'the context where the plugin is registered is instrumented')
+        assert.ok(instrumented('/api/users'), 'its child contexts are instrumented')
+        return
+      }
+
+      assert.ok(instrumented('/'))
 
       if (example.name === 'manual-registration') {
         assert.deepEqual(names('/healthcheck'), [], 'otel: false disables every span of the route')

@@ -224,6 +224,8 @@ app.register(async function nested (instance) {
 }, { prefix: '/nested' })
 ```
 
+A runnable project is in [`examples/scoped-registration`](./examples/scoped-registration).
+
 ### Handlers with a different signature
 
 If the main request handler is not of the form `(request, reply)` (for example, `@fastify/websocket`
