@@ -407,7 +407,7 @@ const otel = new FastifyOtelInstrumentation({
 
 #### `FastifyOtelInstrumentationOptions#instrumentHooks: boolean | string[]`
 
-Control which Fastify lifecycle hooks receive child spans. Defaults to instrumenting all hooks listed in Usage.
+Control which Fastify lifecycle hooks receive child spans. Defaults to instrumenting all hooks listed in [What it does](#what-it-does).
 
 * `true` (default) – instrument all lifecycle hooks (`onRequest`, `preParsing`, `preValidation`, `preHandler`, `preSerialization`, `onSend`, `onResponse`, `onError`)
 * `false` – no lifecycle hook child spans (the root `request` span and route `handler` span are still created)

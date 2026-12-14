@@ -78,7 +78,7 @@ describe('examples', { concurrency: true }, () => {
       child.stdout.on('data', chunk => { output += chunk })
       child.stderr.on('data', chunk => { output += chunk })
       t.after(async () => {
-        if (child.exitCode === null) {
+        if (child.exitCode === null && child.signalCode === null) {
           child.kill()
           await once(child, 'exit')
         }
@@ -87,7 +87,7 @@ describe('examples', { concurrency: true }, () => {
 
       const url = `http://127.0.0.1:${port}`
       await waitFor(async () => {
-        assert.equal(child.exitCode, null, `the example exited early:\n${output}`)
+        assert.ok(child.exitCode === null && child.signalCode === null, `the example exited early:\n${output}`)
         return fetch(url).then(response => response.ok, () => false)
       }, `the example did not start:\n${output}`)
 
