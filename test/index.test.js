@@ -273,6 +273,43 @@ describe('FastifyInstrumentation', () => {
       assert.equal(response.status, 200)
     })
 
+    test('should compile a string FastifyOptions#ignorePaths glob only once', async t => {
+      const minimatch = t.mock.method(require('minimatch'), 'Minimatch')
+      const instrumentation = new FastifyInstrumentation({
+        ignorePaths: '/health/*'
+      })
+
+      const app = Fastify()
+      const plugin = instrumentation.plugin()
+
+      await app.register(plugin)
+      app.register(fp(async function (fastify) {
+        fastify.addHook('onRequest', (_request, _reply, done) => done())
+      }))
+
+      app.get('/health/up', { preHandler: (request, reply, done) => { done() } }, async (request, reply) => 'hello world')
+      app.get('/hello', { preHandler: (request, reply, done) => { done() } }, async (request, reply) => 'hello world')
+
+      t.after(() => app.close())
+      memoryExporter.reset()
+
+      for (const url of ['/health/up', '/hello', '/health/up', '/hello']) {
+        const response = await app.inject({ method: 'GET', url })
+        assert.equal(response.statusCode, 200)
+      }
+
+      const routes = memoryExporter
+        .getFinishedSpans()
+        .filter(span => span.instrumentationScope.name === '@fastify/otel')
+        .map(span => span.attributes['http.route'])
+
+      // The glob is still applied: only the route outside it is traced
+      assert.ok(routes.includes('/hello'))
+      assert.ok(!routes.includes('/health/up'))
+      // Matched for each route and in every hook and handler of each request, but compiled once
+      assert.equal(minimatch.mock.callCount(), 1)
+    })
+
     test('should ignore route path instrumentation if FastifyOptions#ignorePaths is set (function)', async () => {
       const instrumentation = new FastifyInstrumentation({
         ignorePaths: (opts) => opts.url.includes('/health')
