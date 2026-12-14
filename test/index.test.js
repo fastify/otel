@@ -10,7 +10,7 @@ const {
 } = require('node:test')
 const assert = require('node:assert')
 const http = require('node:http')
-const Fastify = require(process.env.FASTIFY_VERSION || 'fastify')
+const Fastify = require('fastify')
 
 const {
   AsyncLocalStorageContextManager

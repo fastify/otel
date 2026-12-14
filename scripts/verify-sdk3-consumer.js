@@ -29,7 +29,7 @@ try {
       '@opentelemetry/instrumentation-http': '0.300.0',
       '@opentelemetry/sdk-node': '0.300.0',
       '@opentelemetry/sdk-trace': '3.0.0',
-      fastify: '^5.1.0'
+      fastify: '^6.0.0-alpha.6'
     }
   }, null, 2))
   // This is the red/green reproduction: the previous package's core 2 peer
@@ -49,7 +49,7 @@ try {
 
   execFileSync(process.execPath, ['--test', testFile], {
     cwd: directory,
-    env: { ...process.env, FASTIFY_VERSION: 'fastify', FASTIFY_OTEL_FIXTURES: directory },
+    env: { ...process.env, FASTIFY_OTEL_FIXTURES: directory },
     stdio: 'inherit',
     timeout: 30000
   })

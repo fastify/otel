@@ -16,7 +16,7 @@ const {
 } = require('./package.json')
 
 // Constants
-const SUPPORTED_VERSIONS = '>=4.0.0 <6'
+const SUPPORTED_VERSIONS = '6.x'
 const FASTIFY_HOOKS = [
   'onRequest',
   'preParsing',
