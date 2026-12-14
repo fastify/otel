@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { exporter, instrumentation, sdk } from './sdk-bootstrap.mjs'
 
-const fastifyPackage = process.env.FASTIFY_VERSION || 'fastify'
-const { default: Fastify } = await import(fastifyPackage)
+import Fastify from 'fastify'
 const app = Fastify()
 
 try {
