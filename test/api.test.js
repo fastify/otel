@@ -2,7 +2,7 @@
 
 const { test, describe } = require('node:test')
 const assert = require('node:assert')
-const Fastify = require(process.env.FASTIFY_VERSION || 'fastify')
+const Fastify = require('fastify')
 
 const { InstrumentationBase } = require('@opentelemetry/instrumentation')
 const { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } = require('@opentelemetry/sdk-trace')

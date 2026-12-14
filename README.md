@@ -12,9 +12,15 @@ OpenTelemetry auto-instrumentation library.
 npm i @fastify/otel
 ```
 
-Requires Node.js >=22.15.0, OpenTelemetry API 1.10.x and SDK 3.x.
+Requires Node.js >=24.0.0, OpenTelemetry API 1.10.x and SDK 3.x.
 Use SDK-generation 0.300.x packages for experimental OpenTelemetry packages,
 including `sdk-node` and `instrumentation-http`.
+
+### Compatibility
+| Plugin version | Fastify version |
+| ---------------|-----------------|
+| `>=2.x`        | `^6.x`          |
+| `>=0.x <2.x`   | `^4.x`, `^5.x`  |
 
 ## Usage
 

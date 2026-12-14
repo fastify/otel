@@ -9,7 +9,7 @@ const {
   beforeEach
 } = require('node:test')
 const assert = require('node:assert')
-const Fastify = require(process.env.FASTIFY_VERSION || 'fastify')
+const Fastify = require('fastify')
 
 const {
   AsyncLocalStorageContextManager
