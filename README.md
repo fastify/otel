@@ -213,9 +213,10 @@ This is useful for applications that want to ensure that all routes are instrume
 
 String or function to ignore paths from being instrumented.
 
-If a string is provided, it will be used as a glob match pattern.
+If a string is provided, it will be used as a glob match pattern against the request path, without the query string.
 
 If a function is provided, it will be called with the request options and should return true if the path should be ignored.
+For requests, `url` is the raw request URL, including the query string.
 
 #### `FastifyOtelInstrumentationOptions#requestHook: function`
 A **synchronous** callback that runs immediately after the root request span is created.

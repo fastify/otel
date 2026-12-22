@@ -39,6 +39,7 @@ const HOOK_TYPES = {
   HANDLER: 'request-handler'
 }
 const ANONYMOUS_FUNCTION_NAME = 'anonymous'
+const ABSOLUTE_FORM_ORIGIN_REGEXP = /^https?:\/\/[^/?#]*/i
 
 // Symbols
 const kInstrumentation = Symbol('fastify otel instance')
@@ -145,6 +146,19 @@ function shouldInstrumentLifecycleHook (hookName, policy) {
   return policy.set.has(base)
 }
 
+// Returns only the path component of a request target. The query string must
+// never reach span attributes, as it can carry credentials or personal data.
+// The delimiters mirror the ones used by Fastify's router.
+function getUrlPath (url, useSemicolonDelimiter) {
+  // Absolute-form request targets, e.g. `GET http://host/path HTTP/1.1`
+  const path = url.charCodeAt(0) === 47 /* / */
+    ? url
+    : url.replace(ABSOLUTE_FORM_ORIGIN_REGEXP, '')
+  const end = path.search(useSemicolonDelimiter ? /[?#;]/ : /[?#]/)
+
+  return (end === -1 ? path : path.slice(0, end)) || '/'
+}
+
 function recordErrorForRequest (request, error) {
   // Tracks the errors already recorded on a child (handler/hook) span so the
   // request span's onError hook does not record the same propagated exception
@@ -207,7 +221,9 @@ class FastifyOtelInstrumentation extends InstrumentationBase {
 
       let globMatcher = null
 
-      this[kIgnorePaths] = (routeOptions) => {
+      // `path` is only provided for requests. Route patterns are matched as they are,
+      // because `?` marks an optional parameter there.
+      this[kIgnorePaths] = (routeOptions, path = routeOptions.url) => {
         if (typeof ignorePaths === 'function') {
           return ignorePaths(routeOptions)
         } else {
@@ -219,7 +235,7 @@ class FastifyOtelInstrumentation extends InstrumentationBase {
             globMatcher = new Minimatch(ignorePaths)
           }
 
-          return globMatcher.match(routeOptions.url)
+          return globMatcher.match(path)
         }
       }
     }
@@ -271,6 +287,11 @@ class FastifyOtelInstrumentation extends InstrumentationBase {
     return FastifyInstrumentationPlugin
 
     function FastifyInstrumentationPlugin (instance, opts, done) {
+      const { initialConfig } = instance
+      // Fastify v5 also accepts router options under `routerOptions`
+      const useSemicolonDelimiter = [initialConfig, initialConfig.routerOptions]
+        .some(options => options?.useSemicolonDelimiter === true)
+
       instance.decorate(kInstrumentation, instrumentation)
       // addHook and notfoundHandler are essentially inherited from the prototype
       // what is important is to bound it to the right instance
@@ -403,12 +424,14 @@ class FastifyOtelInstrumentation extends InstrumentationBase {
           return hookDone()
         }
 
+        const urlPath = getUrlPath(request.url, useSemicolonDelimiter)
+
         if (this[kInstrumentation][kIgnorePaths]?.({
           url: request.url,
           method: request.method,
-        }) === true) {
+        }, urlPath) === true) {
           this[kInstrumentation].logger.debug(
-            `Ignoring request ${request.method} ${request.url} because it matches the ignore path`
+            `Ignoring request ${request.method} ${urlPath} because it matches the ignore path`
           )
           return hookDone()
         }
@@ -431,7 +454,7 @@ class FastifyOtelInstrumentation extends InstrumentationBase {
         const attributes = {
           [ATTRIBUTE_NAMES.ROOT]: '@fastify/otel',
           [ATTR_HTTP_REQUEST_METHOD]: request.method,
-          [ATTR_URL_PATH]: request.url
+          [ATTR_URL_PATH]: urlPath
         }
 
         if (request.routeOptions.url != null) {
@@ -664,7 +687,7 @@ class FastifyOtelInstrumentation extends InstrumentationBase {
           if (instrumentation[kIgnorePaths]?.({
             url: request.url,
             method: request.method,
-          }) === true) {
+          }, getUrlPath(request.url, useSemicolonDelimiter)) === true) {
             instrumentation.logger.debug(
               `Ignoring route instrumentation ${request.routeOptions.method} ${request.routeOptions.url} because it matches the ignore path`
             )
