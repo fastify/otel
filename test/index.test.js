@@ -9,6 +9,7 @@ const {
   beforeEach
 } = require('node:test')
 const assert = require('node:assert')
+const http = require('node:http')
 const Fastify = require(process.env.FASTIFY_VERSION || 'fastify')
 
 const {
@@ -308,6 +309,104 @@ describe('FastifyInstrumentation', () => {
       assert.ok(!routes.includes('/health/up'))
       // Matched for each route and in every hook and handler of each request, but compiled once
       assert.equal(minimatch.mock.callCount(), 1)
+    })
+
+    describe('request targets with a query string', () => {
+      async function getUrlPaths (t, { targets, fastifyOptions, ignorePaths, path = '/lookup' }) {
+        const instrumentation = new FastifyInstrumentation({ ignorePaths })
+        const app = Fastify(fastifyOptions)
+
+        await app.register(instrumentation.plugin())
+        app.get(path, { preHandler: (_request, _reply, done) => { done() } }, async () => 'hello world')
+        await app.listen({ port: 0, host: '127.0.0.1' })
+        t.after(() => app.close())
+        memoryExporter.reset()
+
+        for (const target of targets) {
+          // fetch() normalizes the URL, http.request() sends the target verbatim
+          await new Promise((resolve, reject) => {
+            http.get({ host: '127.0.0.1', port: app.server.address().port, path: target, agent: false }, res => {
+              res.resume()
+              res.on('end', resolve)
+            }).on('error', reject)
+          })
+        }
+
+        const spans = memoryExporter
+          .getFinishedSpans()
+          .filter(span => span.instrumentationScope.name === '@fastify/otel')
+
+        assert.ok(!JSON.stringify(spans.map(span => [span.name, span.attributes, span.events])).includes('secret'))
+
+        return {
+          spans,
+          paths: spans.filter(span => span.name === 'request').map(span => span.attributes['url.path'])
+        }
+      }
+
+      test('should only export the path in url.path', async t => {
+        const { paths } = await getUrlPaths(t, {
+          targets: [
+            '/lookup',
+            '/lookup?token=secret',
+            '/lookup?next=/a/b?token=secret',
+            '/lookup#secret',
+            '/missing?token=secret',
+            'http://user:secret@example.com/lookup?token=secret',
+            'http://example.com?token=secret'
+          ]
+        })
+
+        assert.deepStrictEqual(paths, [
+          '/lookup', '/lookup', '/lookup', '/lookup', '/missing', '/lookup', '/'
+        ])
+      })
+
+      test('should honor useSemicolonDelimiter', async t => {
+        const { paths } = await getUrlPaths(t, {
+          targets: ['/lookup;token=secret'],
+          fastifyOptions: { useSemicolonDelimiter: true }
+        })
+
+        assert.deepStrictEqual(paths, ['/lookup'])
+      })
+
+      test('should honor routerOptions.useSemicolonDelimiter', async t => {
+        const { paths } = await getUrlPaths(t, {
+          targets: ['/lookup;token=secret'],
+          fastifyOptions: { routerOptions: { useSemicolonDelimiter: true } }
+        })
+
+        assert.deepStrictEqual(paths, ['/lookup'])
+      })
+
+      test('should keep semicolons when they are not a delimiter', async t => {
+        const { paths } = await getUrlPaths(t, {
+          targets: ['/lookup;v=1?token=secret'],
+          fastifyOptions: { useSemicolonDelimiter: false }
+        })
+
+        assert.deepStrictEqual(paths, ['/lookup;v=1'])
+      })
+
+      test('should match a string ignorePaths against the path only', async t => {
+        const targets = ['/health/up', '/health/up?token=secret', '/health/up?next=/a/b']
+
+        for (const ignorePaths of ['/health/up', '/health/*']) {
+          const { spans } = await getUrlPaths(t, { targets, ignorePaths, path: '/health/up' })
+          assert.equal(spans.length, 0)
+        }
+      })
+
+      test('should pass the raw url to an ignorePaths function', async t => {
+        const urls = new Set()
+        await getUrlPaths(t, {
+          targets: ['/lookup?token=secret'],
+          ignorePaths: ({ url }) => { urls.add(url); return false }
+        })
+
+        assert.deepStrictEqual([...urls], ['/lookup', '/lookup?token=secret'])
+      })
     })
 
     test('should ignore route path instrumentation if FastifyOptions#ignorePaths is set (function)', async () => {

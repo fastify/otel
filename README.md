@@ -341,7 +341,6 @@ app.get('/', (req, reply) => {
 The options for the `FastifyOtelInstrumentation` class.
 
 
-
 #### `FastifyOtelInstrumentationOptions#registerOnInitialization: boolean`
 
 Whether to register the plugin on initialization. If set to `true`, the plugin will be registered automatically when the Fastify instance is created.
@@ -354,9 +353,10 @@ Do not call `app.register(instrumentation.plugin())` when this option is `true`:
 
 String or function to ignore paths from being instrumented.
 
-If a string is provided, it will be used as a glob match pattern.
+If a string is provided, it will be used as a glob match pattern against the request path, without the query string.
 
-If a function is provided, it will be called with an object that has the `url` and `method` properties and should return true if the path should be ignored.
+If a function is provided, it will be called with the request options and should return true if the path should be ignored.
+For requests, `url` is the raw request URL, including the query string.
 
 When the option is not set, the value of the `OTEL_FASTIFY_IGNORE_PATHS` environment variable is used as glob pattern:
 
