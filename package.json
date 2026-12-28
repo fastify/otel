@@ -63,7 +63,7 @@
     "fastify-plugin": "^6.0.0",
     "fastifyv4": "npm:fastify@^4.0.0",
     "neostandard": "^0.13.0",
-    "tstyche": "^7.0.0"
+    "tstyche": "^8.0.0"
   },
   "dependencies": {
     "@opentelemetry/core": "^3.0.0",
